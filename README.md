@@ -5,6 +5,9 @@ repository. Installed as `~/.local/bin/dotfiles`, it links files from a named
 set folder into `~/.config`, protects local changes, and switches between sets
 without deleting their files.
 
+This is an independent project maintained in the owner's repository. It is not
+a fork or copy of another dotfiles project.
+
 ## Concepts
 
 - **Set** — a top-level folder in the repository (for example `Nought/`). Each
