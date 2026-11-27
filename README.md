@@ -1,36 +1,75 @@
-Adding Unikey(VN)[Ibus] to the dotfile's settings
+# dotfiles manager
 
-## Dotfiles manager
+`manage.sh` is a small command-line tool for managing dotfile sets from one
+repository. Installed as `~/.local/bin/dotfiles`, it links files from a named
+set folder into `~/.config`, protects local changes, and switches between sets
+without deleting their files.
 
-`manage.sh` is exposed as `dotfiles` (`~/.local/bin/dotfiles`). All files for a
-set live in one folder named after the set — `Sekaipop/` here — and are
-symlinked into `~/.config`. Set `DOTFILES_SET` to use a different set folder.
+## Concepts
+
+- **Set** — a top-level folder in the repository (for example `Nought/`). Each
+  set holds its own configuration tree; only one set is active at a time.
+- **Active set** — stored in `$XDG_STATE_HOME/dotfiles/active-set` and used as
+  the default when `DOTFILES_SET` is not set. `dotfiles sets` lists all sets and
+  marks the active one.
+- **Deployment** — files are symlinked, not copied, so edits made through
+  `~/.config` are saved in the set folder. Switching sets removes links owned by
+  other sets but never deletes their files; any dormant set can be activated
+  again.
+- **Path map** — an optional `.dotfiles-map` file in a set maps source prefixes
+  to destinations outside `~/.config`, one tab-separated pair per line (for
+  example `src` → `~/.local/share/<set>/src`).
+- **Skip rules** — generated files, user-owned state, and entries in the
+  built-in skip list are reported as `LOCAL` or `SKIP` and are never rewritten.
+  A set can override this with a `.dotfiles-force` file listing patterns.
+
+## Installation
 
 ```sh
-dotfiles status          # link state of every managed file
-dotfiles list            # managed files (--all includes local/skipped)
-dotfiles diff [file]     # compare repo vs deployed files
-dotfiles link            # flattens any .config/ into the set folder, then re-links files
-dotfiles clone <url> [name] [--activate]
-                         # clone a dotfile repo into ONE folder named after it
-dotfiles get <url> [path] [--force]
-                         # download a dotfile into the set folder and link it
-dotfiles normalize [name] # flatten .config/ into a set folder manually
-dotfiles adopt            # list dotfiles in ~/.config not in the active set
-dotfiles adopt <file>    # adopt one: move into the set, link back (nothing deleted)
-dotfiles add <file>      # same as adopt for a single file
-dotfiles unlink <file>   # turn a link back into an independent real file
-dotfiles remove <file>   # remove a managed file (link + set copy, backed up)
-dotfiles remove <name>   # remove a dormant set by name (backed up)
-dotfiles remove --set <name> [--yes]
-                         # same, explicitly; requires --yes to confirm
-dotfiles backup          # archive locally-modified managed files only
-dotfiles update          # git pull (autostash) + link (--packages also runs install.sh)
-dotfiles install         # full install.sh (packages, links, theme)
-dotfiles doctor          # health check
+ln -sfn /path/to/manage.sh ~/.local/bin/dotfiles
 ```
 
-Files owned by SekaiPop or by the local machine (theme output, `monitors.lua`,
-`starship.toml`, the old rice's configs) are listed as `LOCAL`/`SKIP` and are
-never overwritten. Set `DOTFILES_REPO` to manage another checkout, or
-`DOTFILES_SET` to point at a differently named set folder.
+`~/.local/bin` must be on `PATH`.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `dotfiles sets` | List set names and show which one is active |
+| `dotfiles status` | Show the link state of every file in the active set |
+| `dotfiles list [--all]` | List managed files; `--all` includes local/skipped files |
+| `dotfiles diff [file]` | Compare set files against deployed files |
+| `dotfiles link [--dry-run] [--force]` | Flatten nested `.config/` folders, then link files |
+| `dotfiles clone <url> [name] [--activate]` | Clone a repository into one folder named after the set |
+| `dotfiles get <url> [path] [--force]` | Download a file into the active set and link it |
+| `dotfiles normalize [name]` | Flatten `.config/` or `config/` into a set folder |
+| `dotfiles activate <set>` | Switch the active set, restart its shell, and reload the compositor |
+| `dotfiles adopt [path...] [--force]` | List unmanaged `~/.config` entries, or adopt them into the set |
+| `dotfiles add <file> [--force]` | Move a real config into the active set and link it back |
+| `dotfiles unlink <file>` | Replace a symlink with an independent real file |
+| `dotfiles remove <file>` | Remove one managed file, keeping a backup |
+| `dotfiles remove <name>` | Remove a dormant set by name, keeping a backup tarball |
+| `dotfiles remove --set <name> [--yes]` | Same, with an explicit confirmation step |
+| `dotfiles backup` | Archive locally modified managed files |
+| `dotfiles update [--packages]` | Pull with autostash, then link files |
+| `dotfiles install` | Run the repository's `install.sh` when present |
+| `dotfiles doctor` | Check for broken, stale, or diverged files |
+
+## Environment variables
+
+| Variable | Meaning |
+| --- | --- |
+| `DOTFILES_REPO` | Repository root (default: `~/dotfiles`) |
+| `DOTFILES_SET` | Set folder to use (default: the active set) |
+| `XDG_STATE_HOME` | Location of `dotfiles/active-set` (default: `~/.local/state`) |
+
+## Safety
+
+Real files that differ from the set are kept unless `--force` is used; replaced
+files are moved to `~/.config-backups/<timestamp>/`. The active set cannot be
+removed, and removed sets are archived as tarballs before deletion. Use
+`dotfiles backup` and `dotfiles doctor` before major changes.
+
+## License
+
+See [LICENSE](LICENSE).
