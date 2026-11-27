@@ -28,11 +28,15 @@ a fork or copy of another dotfiles project.
 
 ## Installation
 
+Clone the repository, enter it, and expose the command on your `PATH`:
+
 ```sh
-ln -sfn /path/to/manage.sh ~/.local/bin/dotfiles
+git clone https://github.com/Mahiru857/dotfile-manager.git
+cd dotfile-manager
+ln -sfn "$PWD/manage.sh" ~/.local/bin/dotfiles
 ```
 
-`~/.local/bin` must be on `PATH`.
+`~/.local/bin` must be on `PATH`. Verify with `dotfiles help`.
 
 ## Commands
 
