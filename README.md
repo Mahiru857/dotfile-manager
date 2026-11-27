@@ -73,6 +73,15 @@ files are moved to `~/.config-backups/<timestamp>/`. The active set cannot be
 removed, and removed sets are archived as tarballs before deletion. Use
 `dotfiles backup` and `dotfiles doctor` before major changes.
 
+## Repository files
+
+| File | Exact use |
+| --- | --- |
+| `manage.sh` | The executable command line tool. Defines every `dotfiles` subcommand: set listing/switching, status, linking, clone/get, adopt/add, diff, backup, update, install delegation, removal, and health checks. Installed as `~/.local/bin/dotfiles`. |
+| `README.md` | This document. Explains the concepts, installation, every command, environment variables, safety rules, and the purpose of each repository file. |
+| `.gitignore` | Prevents generated theme output and local runtime state from being committed when the manager is used from this checkout. |
+| `LICENSE` | The MIT license terms covering this repository. |
+
 ## License
 
 See [LICENSE](LICENSE).
