@@ -129,6 +129,7 @@ Commands:
                       Download a dotfile into the set folder and link it
   normalize [name]    Flatten .config/ / config/ into a set folder manually
   activate <set>      Switch active set (removes old links, starts new shell)
+  deactivate          Stop the active shell and remove its links; keep files
   adopt [path...] [--force]
                       With no args, list unmanaged dotfiles in ~/.config;
                       otherwise adopt each path into the active set (nothing deleted)
@@ -384,6 +385,7 @@ cmd_activate() {
     info "Stopping shell for '$old' ..."
     case "$old" in
         Nought)      qs kill -p "$CONFIG_DIR/quickshell/nothing" >/dev/null 2>&1 || true ;;
+        Sekaipop)    qs kill -p "$CONFIG_DIR/quickshell" >/dev/null 2>&1 || true ;;
         Serpantinum) command -v serpantinumd >/dev/null 2>&1 && serpantinumd stop >/dev/null 2>&1 || true ;;
     esac
     sleep 1
@@ -409,6 +411,7 @@ cmd_activate() {
     if [[ $no_start -eq 0 ]]; then
         case "$new" in
             Nought)      qs -p "$CONFIG_DIR/quickshell/nothing" -d >/dev/null 2>&1 || warn "could not start Nought shell" ;;
+            Sekaipop)    qs -d >/dev/null 2>&1 || warn "could not start Sekaipop shell" ;;
             Serpantinum) if command -v serpantinumd >/dev/null 2>&1; then
                              setsid serpantinumd start >/dev/null 2>&1 < /dev/null &
                          else
@@ -444,6 +447,36 @@ cmd_sets() {
             printf '%-22s %s\n' "$name" "dormant"
         fi
     done
+}
+
+# Deactivate stops the active set's shell and removes only its links. The set
+# folder and all files stay untouched, so activate <name> can bring it back.
+cmd_deactivate() {
+    local active="" link removed=0 roots
+    [[ -r "$ACTIVE_FILE" ]] && active="$(tr -d '\r\n' < "$ACTIVE_FILE")"
+    if [[ -z "$active" ]]; then
+        info "No active set to deactivate"
+        return 0
+    fi
+
+    info "Stopping shell for '$active' ..."
+    case "$active" in
+        Nought)      qs kill -p "$CONFIG_DIR/quickshell/nothing" >/dev/null 2>&1 || true ;;
+        Sekaipop)    qs kill -p "$CONFIG_DIR/quickshell" >/dev/null 2>&1 || true ;;
+        Serpantinum) command -v serpantinumd >/dev/null 2>&1 && serpantinumd stop >/dev/null 2>&1 || true ;;
+    esac
+    sleep 1
+
+    roots=("$CONFIG_DIR" "$HOME/.local/share/serpantinum" "$HOME/.local/bin")
+    [[ -e "$REPO/$active/.zshrc" ]] && roots+=("$HOME/.zshrc")
+    while IFS= read -r -d '' link; do
+        rm -f "$link" && ((removed++))
+    done < <(find "${roots[@]}" -type l -lname "$REPO/$active/*" -print0 2>/dev/null)
+
+    rm -f "$ACTIVE_FILE"
+    mkdir -p "$(dirname "$HOME/.config/dotfiles/env.sh")"
+    printf '# No active dotfiles set\n' > "$HOME/.config/dotfiles/env.sh"
+    ok "Deactivated '$active' ($removed link(s) removed; files untouched)"
 }
 
 cmd_status() {
@@ -758,6 +791,7 @@ main() {
         get)     cmd_get "$@" ;;
         normalize) cmd_normalize "$@" ;;
         activate)  cmd_activate "$@" ;;
+        deactivate) cmd_deactivate "$@" ;;
         adopt)   cmd_adopt "$@" ;;
         add)     cmd_add "$@" ;;
         unlink)  cmd_unlink "$@" ;;

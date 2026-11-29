@@ -51,6 +51,7 @@ ln -sfn "$PWD/manage.sh" ~/.local/bin/dotfiles
 | `dotfiles get <url> [path] [--force]` | Download a file into the active set and link it |
 | `dotfiles normalize [name]` | Flatten `.config/` or `config/` into a set folder |
 | `dotfiles activate <set>` | Switch the active set, restart its shell, and reload the compositor |
+| `dotfiles deactivate` | Stop the active shell and remove its links; set files stay untouched |
 | `dotfiles adopt [path...] [--force]` | List unmanaged `~/.config` entries, or adopt them into the set |
 | `dotfiles add <file> [--force]` | Move a real config into the active set and link it back |
 | `dotfiles unlink <file>` | Replace a symlink with an independent real file |
