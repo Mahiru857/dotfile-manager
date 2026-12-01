@@ -16,7 +16,7 @@ if [[ -n "${DOTFILES_SET:-}" ]]; then
 elif [[ -r "$ACTIVE_FILE" ]]; then
     SET_NAME="$(tr -d '\r\n' < "$ACTIVE_FILE")"
 else
-    SET_NAME="Sekaipop"
+    SET_NAME="43pr"
 fi
 SRC="$REPO/$SET_NAME"
 CONFIG_DIR="$HOME/.config"
@@ -52,8 +52,8 @@ USER_OWNED=(
     "hypr/monitors.lua"
 )
 
-# The repo also ships the older rice's files. SekaiPop owns the live versions
-# in ~/.config, so never link, diff or flag these by default.
+# The repo also ships the older rice's files. The live desktop shell owns the
+# versions in ~/.config, so never link, diff or flag these by default.
 DO_NOT_LINK=(
     "hypr/hyprland.lua"
     "hypr/hyprland-gui.lua"
@@ -370,6 +370,32 @@ cmd_get() {
     link_one "$rel" "$force"
 }
 
+# Stop all desktop shells managed by the sets, regardless of what the state
+# file says. Installers and manual `qs` launches bypass that state.
+stop_known_shells() {
+    local stopped=0
+    if command -v qs >/dev/null 2>&1; then
+        local target
+        for target in "$CONFIG_DIR/quickshell/nothing" "$CONFIG_DIR/quickshell/sekaipop" \
+                      "$CONFIG_DIR/quickshell"; do
+            if qs kill -p "$target" >/dev/null 2>&1; then
+                stopped=1
+            fi
+        done
+        # A default config can also be started as a bare `qs -d`.
+        local pid args
+        for pid in $(pgrep -x qs 2>/dev/null || true); do
+            args="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+            [[ "$args" == *"qs -d"* ]] && { kill "$pid" 2>/dev/null || true; stopped=1; }
+        done
+    fi
+    if command -v serpantinumd >/dev/null 2>&1; then
+        serpantinumd stop >/dev/null 2>&1 && stopped=1 || true
+    fi
+    [[ $stopped -eq 1 ]] && sleep 1
+    return 0
+}
+
 # Sets are separate: activating one removes the other set's links, stops its
 # shell, links and starts the new one. No two shells run at once.
 cmd_activate() {
@@ -382,13 +408,11 @@ cmd_activate() {
     [[ -r "$ACTIVE_FILE" ]] && old="$(tr -d '\r\n' < "$ACTIVE_FILE")"
     if [[ "$old" == "$new" ]]; then ok "$new is already active"; return 0; fi
 
-    info "Stopping shell for '$old' ..."
-    case "$old" in
-        Nought)      qs kill -p "$CONFIG_DIR/quickshell/nothing" >/dev/null 2>&1 || true ;;
-        Sekaipop)    qs kill -p "$CONFIG_DIR/quickshell" >/dev/null 2>&1 || true ;;
-        Serpantinum) command -v serpantinumd >/dev/null 2>&1 && serpantinumd stop >/dev/null 2>&1 || true ;;
-    esac
-    sleep 1
+    # Stop every shell we know, not just the one in the state file: a shell
+    # started by its own installer or by hand would otherwise survive the
+    # switch and both desktops would draw at once.
+    info "Stopping any running dotfile shells ..."
+    stop_known_shells
 
     # Remove links into ANY other set, not just the previous active one,
     # so sets stay separate and no stale shell files survive a switch.
@@ -411,7 +435,8 @@ cmd_activate() {
     if [[ $no_start -eq 0 ]]; then
         case "$new" in
             Nought)      qs -p "$CONFIG_DIR/quickshell/nothing" -d >/dev/null 2>&1 || warn "could not start Nought shell" ;;
-            Sekaipop)    qs -d >/dev/null 2>&1 || warn "could not start Sekaipop shell" ;;
+            43pr)        qs -d >/dev/null 2>&1 || warn "could not start 43pr shell" ;;
+            Sekaipop)    qs -c sekaipop -d >/dev/null 2>&1 || warn "could not start Sekaipop shell" ;;
             Serpantinum) if command -v serpantinumd >/dev/null 2>&1; then
                              setsid serpantinumd start >/dev/null 2>&1 < /dev/null &
                          else
@@ -459,13 +484,8 @@ cmd_deactivate() {
         return 0
     fi
 
-    info "Stopping shell for '$active' ..."
-    case "$active" in
-        Nought)      qs kill -p "$CONFIG_DIR/quickshell/nothing" >/dev/null 2>&1 || true ;;
-        Sekaipop)    qs kill -p "$CONFIG_DIR/quickshell" >/dev/null 2>&1 || true ;;
-        Serpantinum) command -v serpantinumd >/dev/null 2>&1 && serpantinumd stop >/dev/null 2>&1 || true ;;
-    esac
-    sleep 1
+    info "Stopping any running dotfile shells ..."
+    stop_known_shells
 
     roots=("$CONFIG_DIR" "$HOME/.local/share/serpantinum" "$HOME/.local/bin")
     [[ -e "$REPO/$active/.zshrc" ]] && roots+=("$HOME/.zshrc")
